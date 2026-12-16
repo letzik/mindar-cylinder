@@ -1,224 +1,126 @@
-# MindAR
+# mindar-cylinder
 
-<img src="https://hiukim.github.io/mind-ar-js-doc/assets/images/multi-targets-demo-8b5fc868f6b0847a9818e8bf0ba2c1c3.gif" height="250"><img src="https://hiukim.github.io/mind-ar-js-doc/assets/images/interactive-demo-1ab348a381cbd808f4d52c8750524d11.gif" height="250"><img src="https://hiukim.github.io/mind-ar-js-doc/assets/images/face-tryon-demo-369c4ba701f1df2099ecf05c27f0c944.gif" height="250">
+Web AR for labels wrapped around bottles and cans. Point a phone at the label and
+your 3D content stands next to the bottle, walks behind it, and stays put while
+you move around: no app, just a web page.
 
+It is a fork of [MindAR](https://github.com/hiukim/mind-ar-js) (v1.2.5) whose image
+tracker understands that the target is **curved**, plus A-Frame components for
+packaging AR and a **studio** that sets everything up in the browser.
 
-MindAR is a web augmented reality library. Highlighted features include:
+<img src="docs/img/studio.jpg" alt="The studio: label crop with tracking points on the left, virtual bottle preview on the right" width="100%">
 
-:star: Support Image tracking and Face tracking. For Location or Fiducial-Markers Tracking, checkout [AR.js](https://github.com/AR-js-org/AR.js)
+## Why a fork
 
-:star: Written in pure javascript, end-to-end from the underlying computer vision engine to frontend
+Stock MindAR treats every target as a flat picture. Wrap that picture round a
+bottle and only a narrow strip facing the camera still looks flat, so recognition
+needs you to aim straight at one spot, the pose comes out tilted or at the wrong
+depth, and tracking drops as soon as you walk round the bottle. This fork models
+the label as a cylinder through the whole pipeline:
 
-:star: Utilize gpu (through webgl) and web worker for performance
+- **Tracking** maps every feature point onto the cylinder (CPU and GPU paths) and
+  solves the 3D pose with those curved points.
+- **Detection** verifies matches with a cylinder model as well as the planar one,
+  scans the whole frame as well as a moving window, and biases the search to where
+  the label was last seen.
+- **Pose** uses PnP for curved points, plus a homography-seeded 3D refine that
+  rescues the nearly-coplanar case. With a gyroscope it locks the bottle axis to
+  vertical (bottles stand upright), which removes the tilt and depth ambiguity.
+- **Stability**: warm-up on pose stability, re-tracking from the last pose after a
+  short loss, translation *and* rotation jump gates, quaternion smoothing (no more
+  squashed models mid-blend).
+- **Camera**: asks for 720p and avoids the iOS "virtual" multi-lens cameras that
+  switch lenses by themselves and drop the track.
 
-:star: Developer friendly. Easy to setup. With AFRAME extension, you can create an app with only 10 lines of codes
+Flat targets still use the upstream pose path (covered by a test). Face tracking
+is untouched upstream code.
 
-# Fund Raising
+## Quick start
 
-MindAR is the only actively maintained web AR SDK which offer comparable features to commercial alternatives. This library is currently maintained by me as an individual developer. To raise fund for continuous development and to provide timely supports and responses to issues, here is a list of related projects/ services that you can support.
+### 1. Try the demo
 
-<table>
-  <tbody>
-    <tr>
-      <td valign="top">
-        <h2>Unity WebAR Foundation</h2>
-        <p>
-          <a href="https://assetstore.unity.com/packages/tools/integration/webar-foundation-250806">WebAR Foundation</a> is a unity package that allows Unity developer to build WebGL-platform AR applications. It acts as a Unity Plugin that wraps around popular Web SDK.
-        </p>
-        <p>
-          If you are a Unity developer, check it out! <a href="https://github.com/hiukim/unity-webar-foundation" target="_blank">https://github.com/hiukim/unity-webar-foundation</a>
-        </p>
-        <p>
-      </td>
-      <td><img src="https://user-images.githubusercontent.com/459126/240146462-c7c2559d-cde9-43cd-846a-cf490ce99bb3.png" border="10"/></td>
-    </tr>
-    <tr>
-      <td valign="top">
-        <h2>Web AR Development Course</h2>
-        <p>I'm offering a WebAR development course in Udemy. It's a very comprehensive guide to Web AR development, not limited to MindAR.</p>
-        <p>Check it out if you are interested: <a target="_blank" href="https://www.udemy.com/course/introduction-to-web-ar-development/?referralCode=D2565F4CA6D767F30D61">https://www.udemy.com/course/introduction-to-web-ar-development/?referralCode=D2565F4CA6D767F30D61</a></p>
-      </td>
-      <td width="50%">
-        <img src="https://user-images.githubusercontent.com/459126/141425015-f5fe2912-b26d-4366-8952-5866a072fb34.jpg"/>
-      </td>
-    </tr>
-    <tr>
-      <td valign="top">
-        <h2>MindAR Studio</h2>
-        <p>
-          MindAR Studio allows you to build Face Tracking AR without coding. You can build AR effects through a drag-n-drop editor and export static webpages for self-host. Free to use!
-        </p>
-        <p>
-          Check it out if you are interested! <a href="https://studio.mindar.org" target="_blank">https://studio.mindar.org</a>
-        </p>
-      </td>
-      <td><img src="https://www.mindar.org/content/images/2022/07/screenshot.png" border="10"/></td>
-    </tr>    
-    <tr>
-      <td valign="top">
-        <h2>Pictarize</h2>
-        <p>
-          Pictarize is a hosted platform for creating and publishing Image Tracking AR applications. Free to use!
-        </p>
-        <p>
-          Check it out if you are interested! <a href="https://pictarize.com" target="_blank">https://pictarize.com</a>
-        </p>
-      </td>
-      <td><img src="https://hiukim.github.io/mind-ar-js-doc/assets/images/pictarize-studio-98ea8d35d963ebcd7d31ca7695c3f984.png" border="10"/></td>
-    </tr>
-  </tbody>
-</table>
+Print [`examples/cylinder-demo/assets/demo-label-a4.pdf`](examples/cylinder-demo/assets/demo-label-a4.pdf)
+at 100 %, cut out the 200 × 90 mm label and wrap it round a can (about 66 mm
+across) with the FRONT box facing you. Then open the demo page on your phone, or
+run it on your computer with a **simulated camera** (`?sim=1`), which renders a
+virtual can instead of using the webcam:
 
-# Documentation
+<img src="docs/img/simulated-camera.jpg" alt="Demo content tracked on the simulated camera" width="480">
 
-Official Documentation: https://hiukim.github.io/mind-ar-js-doc
+### 2. Make your own with the studio
 
-# Demo - Try it yourself
-
-<table>
-  <tbody>
-    <tr>
-      <td valign="top" width="50%">
-        <h2>Image Tracking - Basic Example</h2>
-        <p>Demo video: https://youtu.be/hgVB9HpQpqY </p>
-        <p>Try it yourself: https://hiukim.github.io/mind-ar-js-doc/examples/basic/</p>
-      </td>
-      <td>
-        <img src="https://hiukim.github.io/mind-ar-js-doc/assets/images/basic-demo-fde07aa7567bf213e61b37dbaa192fec.gif" width="300px">
-      </td>
-    </tr>
-    <tr>
-      <td valign="top">
-        <h2>Image Tracking - Multiple Targets Example</h2>
-        <p>Try it yourself: https://hiukim.github.io/mind-ar-js-doc/examples/multi-tracks</p>
-      </td>
-      <td>
-        <img src="https://hiukim.github.io/mind-ar-js-doc/assets/images/multi-targets-demo-8b5fc868f6b0847a9818e8bf0ba2c1c3.gif" width="300px">
-      </td>
-    </tr>
-    <tr>
-      <td valign="top">
-        <h2>Image Tracking - Interactive Example</h2>
-        <p>Demo video: https://youtu.be/gm57gL1NGoQ</p>
-        <p>Try it yourself: https://hiukim.github.io/mind-ar-js-doc/examples/interative</p>
-      </td>
-      <td>
-        <img src="https://hiukim.github.io/mind-ar-js-doc/assets/images/interactive-demo-1ab348a381cbd808f4d52c8750524d11.gif" width="300px"/>
-      </td>
-    </tr>
-    <tr>
-      <td valign="top">
-        <h2>Face Tracking - Virtual Try-On Example</h2>
-        <p>Try it yourself: https://hiukim.github.io/mind-ar-js-doc/face-tracking-examples/tryon</p>
-      </td>
-      <td>
-        <img src="https://hiukim.github.io/mind-ar-js-doc/assets/images/face-tryon-demo-369c4ba701f1df2099ecf05c27f0c944.gif"  width="300px"/>
-      </td>
-    </tr>
-    <tr>
-      <td valign="top">
-        <h2>Face Tracking - Face Mesh Effect</h2>
-        <p>Try it yourself: https://hiukim.github.io/mind-ar-js-doc/more-examples/threejs-face-facemesh</p>
-      </td>
-      <td>
-        <img src="https://hiukim.github.io/mind-ar-js-doc/assets/images/face-mesh-demo-8f5bd8d1bcbffbdb76896b58171ecc8a.gif"  width="300px"/>
-      </td>
-    </tr>
-  </tbody>
-</table>
-
-### More examples
-
-More examples can be found here: https://hiukim.github.io/mind-ar-js-doc/examples/summary
-
-
-# Quick Start
-Learn how to build the Basic example above in 5 minutes with a plain text editor! 
-
-Quick Start Guide: https://hiukim.github.io/mind-ar-js-doc/quick-start/overview
-
-To give you a quick idea, this is the complete source code for the Basic example. It's static HTML page, you can host it anywhere.
-
+```bash
+git clone https://github.com/letzik/mindar-cylinder.git
+cd mindar-cylinder
+npm install
+npm run serve          # builds, then serves http://localhost:8080
 ```
-<html>
-  <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <script src="https://cdn.jsdelivr.net/gh/hiukim/mind-ar-js@1.1.4/dist/mindar-image.prod.js"></script>
-    <script src="https://aframe.io/releases/1.2.0/aframe.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/gh/hiukim/mind-ar-js@1.1.4/dist/mindar-image-aframe.prod.js"></script>
-  </head>
-  <body>
-    <a-scene mindar-image="imageTargetSrc: https://cdn.jsdelivr.net/gh/hiukim/mind-ar-js@1.1.4/examples/image-tracking/assets/card-example/card.mind;" color-space="sRGB" renderer="colorManagement: true, physicallyCorrectLights" vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
-      <a-assets>
-        <img id="card" src="https://cdn.jsdelivr.net/gh/hiukim/mind-ar-js@1.1.4/examples/image-tracking/assets/card-example/card.png" />
-        <a-asset-item id="avatarModel" src="https://cdn.jsdelivr.net/gh/hiukim/mind-ar-js@1.1.4/examples/image-tracking/assets/card-example/softmind/scene.gltf"></a-asset-item>
-      </a-assets>
 
-      <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
-      <a-entity mindar-image-target="targetIndex: 0">
-        <a-plane src="#card" position="0 0 0" height="0.552" width="1" rotation="0 0 0"></a-plane>
-        <a-gltf-model rotation="0 0 0 " position="0 0 0.1" scale="0.005 0.005 0.005" src="#avatarModel" animation="property: position; to: 0 0.1 0.1; dur: 1000; easing: easeInOutQuad; loop: true; dir: alternate">
+Open <http://localhost:8080/studio/> and follow the four steps:
+
+1. **Bottle and label**: the flat label artwork, its size in mm, how high it sits,
+   and the bottle's circumference (measure it with a strip of paper).
+2. **Target area**: drag a box over the most detailed part of the label and mark
+   the front. Compile: the green dots are the tracking points it found.
+3. **Content**: your `.glb` (placed in millimetres: angle round the bottle,
+   distance, height), an optional narration that drives the animation, occlusion
+   by the bottle, gyro hold, a tap-to-open link.
+4. **Test and export**: test with the simulated camera or a real one, then export
+   a static site (`.zip`) to upload to any HTTPS host.
+
+Everything stays in your browser. Full guide: [docs/studio.md](docs/studio.md).
+
+### 3. Or write the page yourself
+
+```html
+<script src="https://cdn.jsdelivr.net/npm/aframe@1.7.0/dist/aframe-master.min.js"></script>
+<script src="mindar-image-aframe.prod.js"></script>          <!-- this fork, from dist/ -->
+<script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.5.3/dist/aframe-extras.min.js"></script>
+<script src="mindar-cylinder-components.js"></script>        <!-- from components/ -->
+
+<a-scene mindar-image="imageTargetSrc: target.mind; circumference: 207.3; targetWidth: 120; phase: 0.5"
+         vr-mode-ui="enabled: false" device-orientation-permission-ui="enabled: false">
+  <a-camera position="0 0 0" look-controls="enabled: false"></a-camera>
+  <a-entity mindar-image-target="targetIndex: 0" gyro-hold>
+    <!-- from here on: millimetres, origin on the bottle axis at its base -->
+    <a-entity cylinder-space="targetCenterHeight: 57">
+      <a-entity cylinder-occluder="height: 115"></a-entity>
+      <a-entity rotation="0 30 0">
+        <a-entity position="0 0 75" gltf-model="url(model.glb)" fit-height="height: 60"
+                  animation-mixer></a-entity>
       </a-entity>
-    </a-scene>
-  </body>
-</html>
+    </a-entity>
+  </a-entity>
+</a-scene>
 ```
 
-# Target Images Compiler
-You can compile your own target images right on the browser using this friendly Compiler tools. If you don't know what it is, go through the Quick Start guide 
+The studio's **Copy A-Frame snippet** button writes this for your project.
+iOS needs a tap before camera, sound and motion sensors start: call
+`MINDARC.unlock()` in your Start button's click handler (see
+[components](docs/components.md)).
 
-https://hiukim.github.io/mind-ar-js-doc/tools/compile
+## Documentation
 
-<img src="https://hiukim.github.io/mind-ar-js-doc/assets/images/step2-9f3c4dcb8a2e60766d86f950d06929ea.png" width="300"/>
+- [Studio guide](docs/studio.md)
+- [Calibration: measuring a bottle and a label](docs/calibration.md)
+- [Components and API reference](docs/components.md)
+- [How the cylindrical tracking works](docs/how-it-works.md)
+- [Testing: unit tests, simulated camera, phones](docs/testing.md)
 
-# Roadmaps
-1. Supports more augmented reality features, like Hand Tracking, Body Tracking and Plane Tracking
+## Limits
 
-2. Research on different state-of-the-arts algorithms to improve tracking accuracy and performance
+- One cylinder geometry per page (the calibration is global); several targets on
+  the same bottle shape are fine.
+- The label must sit on a straight-walled part of the bottle. Strongly tapered
+  labels (cones) are not modelled.
+- No world tracking: when the label leaves the view, gyro hold keeps the content
+  for about 1.5 s (rotation only), then it hides.
+- Recognition needs texture. A plain logo on a single colour will not track well;
+  the studio's point count tells you before you print.
 
-3. More educational references.
+## Credits and license
 
-# Contributions
-I personally don't come from a strong computer vision background, and I'm having a hard time improving the tracking accuracy. I could really use some help from computer vision expert. Please reach out and discuss.
-
-Also welcome javascript experts to help with the non-engine part, like improving the APIs and so.
-
-If you are graphics designer or 3D artists and can contribute to the visual. Even if you just use MindAR to develop some cool applications, please show us!
-
-Whatever you can think of. It's an opensource web AR framework for everyone!
-
-# Development Guide
-
-#### Directories explained
-
-1. `/src` folder contains majority of the source code
-2. `/examples` folder contains examples to test out during development
-
-#### To create a production build
-
-run `> npm run build`. the build will be generated in `dist` folder
-
-#### For development
-
-To develop threeJS version, run `> npm run watch`. This will observe the file changes in `src` folder and continuously build the artefacts in `dist-dev`.
-
-To develop AFRAME version, you will need to run `>npm run build-dev` everytime you make changes. The `--watch` parameter currently failed to automatically generate `mindar-XXX-aframe.js`. 
-
-All the examples in the `examples` folder is configured to use this development build, so you can open those examples in browser to start debugging or development.
-
-The examples should run in desktop browser and they are just html files, so it's easy to start development. However, because it requires camera access, so you need a webcam. Also, you need to run the html file with some localhost web server. Simply opening the files won't work.
-
-For example, you can install this chrome plugin to start a local server: `https://chrome.google.com/webstore/detail/web-server-for-chrome/ofhbbkphhbklhfoeikjpcbhemlocgigb?hl=en`
-
-You most likely would want to test on mobile device as well. In that case, it's better if you could setup your development environment to be able to share your localhost webserver to your mobile devices. If you have difficulties doing that, perhaps behind a firewall, then you could use something like `ngrok` (https://ngrok.com/) to tunnel the request. But this is not an ideal solution, because the development build of MindAR is not small (>10Mb), and tunneling with free version of `ngrok` could be slow.
-
-#### webgl backend
-This library utilize tensorflowjs (https://github.com/tensorflow/tfjs) for webgl backend. Yes, tensorflow is a machine learning library, but we didn't use it for machine learning! :) Tensorflowjs has a very solid webgl engine which allows us to write general purpose GPU application (in this case, our AR application). 
-
-The core detection and tracking algorithm is written with custom operations in tensorflowjs. They are like shaders program. It might looks intimidating at first, but it's actually not that difficult to understand.
-
-# Credits
-The computer vision idea is borrowed from artoolkit (i.e. https://github.com/artoolkitx/artoolkit5). Unfortunately, the library doesn't seems to be maintained anymore.
-
-Face Tracking is based on mediapipe face mesh model (i.e. https://google.github.io/mediapipe/solutions/face_mesh.html)
-
+MIT, like the original. Built on [MindAR](https://github.com/hiukim/mind-ar-js) by
+HiuKim Yuen; if MindAR is useful to you, consider supporting its author. The
+cylindrical tracking, the components and the studio are by Oleksii Boichenko.
+See [LICENSE](LICENSE) and [CHANGELOG.md](CHANGELOG.md).

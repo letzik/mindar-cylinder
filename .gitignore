@@ -4,3 +4,6 @@ tests
 dist-dev
 dist/
 *.DS_Store
+site/
+e2e-out/
+tools/studio/runtime/lib/
