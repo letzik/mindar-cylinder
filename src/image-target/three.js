@@ -13,7 +13,7 @@ const invisibleMatrix = new Matrix4().set(0,0,0,0, 0,0,0,0, 0,0,0,0, 0,0,0,1);
 export class MindARThree {
   constructor({
     container, imageTargetSrc, maxTrack, uiLoading = "yes", uiScanning = "yes", uiError = "yes",
-    filterMinCF = null, filterBeta = null, warmupTolerance = null, missTolerance = null,
+    filterMinCF = null, filterBeta = null, warmupTolerance = null, missTolerance = null, warmupJitter = null,
     userDeviceId = null, environmentDeviceId = null
   }) {
     this.container = container;
@@ -22,6 +22,7 @@ export class MindARThree {
     this.filterMinCF = filterMinCF;
     this.filterBeta = filterBeta;
     this.warmupTolerance = warmupTolerance;
+    this.warmupJitter = warmupJitter;
     this.missTolerance = missTolerance;
     this.ui = new UI({ uiLoading, uiScanning, uiError });
     this.userDeviceId = userDeviceId;
@@ -149,6 +150,7 @@ export class MindARThree {
         filterMinCF: this.filterMinCF,
         filterBeta: this.filterBeta,
         warmupTolerance: this.warmupTolerance,
+        warmupJitter: this.warmupJitter,
         missTolerance: this.missTolerance,
         maxTrack: this.maxTrack,
         onUpdate: (data) => {

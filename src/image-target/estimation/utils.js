@@ -41,10 +41,13 @@ const buildModelViewProjectionTransform = (projectionTransform, modelViewTransfo
 }
 
 const applyModelViewProjectionTransform = (modelViewProjectionTransform, x, y, z) => {
-  // assume z is zero
-  const ux = modelViewProjectionTransform[0][0] * x + modelViewProjectionTransform[0][1] * y + modelViewProjectionTransform[0][3];
-  const uy = modelViewProjectionTransform[1][0] * x + modelViewProjectionTransform[1][1] * y + modelViewProjectionTransform[1][3];
-  const uz = modelViewProjectionTransform[2][0] * x + modelViewProjectionTransform[2][1] * y + modelViewProjectionTransform[2][3];
+  // CYLINDRICAL FORK: upstream said "assume z is zero" and dropped the z column
+  // entirely. That is correct for a flat target and silently wrong for a label
+  // wrapped on a bottle, where world points genuinely have depth. Restoring the
+  // term is a pure no-op at z=0, so flat targets are unaffected.
+  const ux = modelViewProjectionTransform[0][0] * x + modelViewProjectionTransform[0][1] * y + modelViewProjectionTransform[0][2] * z + modelViewProjectionTransform[0][3];
+  const uy = modelViewProjectionTransform[1][0] * x + modelViewProjectionTransform[1][1] * y + modelViewProjectionTransform[1][2] * z + modelViewProjectionTransform[1][3];
+  const uz = modelViewProjectionTransform[2][0] * x + modelViewProjectionTransform[2][1] * y + modelViewProjectionTransform[2][2] * z + modelViewProjectionTransform[2][3];
   return {x: ux, y: uy, z: uz};
 }
 

@@ -1,4 +1,5 @@
 import {Controller, UI} from './index.js';
+import {setCylinderCalibration, applyPageOverrides} from './utils/cylindrical.js';
 
 const needsDOMRefresh=document.readyState === 'complete'||document.readyState=='interactive';
 AFRAME.registerSystem('mindar-image-system', {
@@ -13,13 +14,14 @@ AFRAME.registerSystem('mindar-image-system', {
   tick: function() {
   },
 
-  setup: function({imageTargetSrc, maxTrack, showStats, uiLoading, uiScanning, uiError, missTolerance, warmupTolerance, filterMinCF, filterBeta}) {
+  setup: function({imageTargetSrc, maxTrack, showStats, uiLoading, uiScanning, uiError, missTolerance, warmupTolerance, warmupJitter, filterMinCF, filterBeta}) {
     this.imageTargetSrc = imageTargetSrc;
     this.maxTrack = maxTrack;
     this.filterMinCF = filterMinCF;
     this.filterBeta = filterBeta;
     this.missTolerance = missTolerance;
     this.warmupTolerance = warmupTolerance;
+    this.warmupJitter = warmupJitter;
     this.showStats = showStats;
     this.ui = new UI({uiLoading, uiScanning, uiError});
   },
@@ -87,9 +89,24 @@ AFRAME.registerSystem('mindar-image-system', {
       return;
     }
 
-    navigator.mediaDevices.getUserMedia({audio: false, video: {
-      facingMode: 'environment',
-    }}).then((stream) => {
+    // Camera choice lives in the tracker rather than in a getUserMedia patch in
+    // the page, because a page-level patch is not guaranteed to run first.
+    //  - ask for 1280x720: on a test set of label photos, 720p detected 68/81
+    //    stills against 54/81 at 360x640. The `cameraWidth` option (or
+    //    window.__mindarCamWidth) overrides it; 0 = browser default.
+    //  - avoid iOS virtual multi-lens cameras, which swap lenses by themselves
+    //    and drop the track (see _pickCamera).
+    const want = typeof window.__mindarCamWidth === 'number' ? window.__mindarCamWidth : 1280;
+    const video = {facingMode: 'environment'};
+    if (want > 0) { video.width = {ideal: want}; video.height = {ideal: Math.round(want * 9 / 16)}; }
+    navigator.mediaDevices.getUserMedia({audio: false, video})
+    .then((stream) => this._pickCamera(stream, video))
+    .then((stream) => {
+      try {
+        const t = stream.getVideoTracks()[0];
+        window.__camSettings = t && t.getSettings ? t.getSettings() : {};
+        if (typeof window.__mindarOnStream === 'function') window.__mindarOnStream(stream);
+      } catch (e) { console.warn('[camera] onStream hook failed', e); }
       this.video.addEventListener( 'loadedmetadata', () => {
         //console.log("video ready...", this.video);
         this.video.setAttribute('width', this.video.videoWidth);
@@ -101,6 +118,61 @@ AFRAME.registerSystem('mindar-image-system', {
       console.log("getUserMedia error", err);
       this.el.emit("arError", {error: 'VIDEO_FAIL'});
     });
+  },
+
+  // iOS exposes, besides the physical lenses, VIRTUAL cameras ("Back Dual Wide
+  // Camera", "Back Triple Camera") that switch lenses on their own -- to the
+  // ultra-wide when close -- and facingMode:'environment' can return one
+  // (WebKit bugs 262416, 253186). Device labels follow the phone's language,
+  // so no keyword list. Rule instead: the physical wide camera's label is a
+  // strict word-subset of the virtual one's ("Back Camera" in "Back Triple
+  // Camera", and the same in any language). If another video input's label is such a subset
+  // of the label we got, reopen on the smallest one. Android Chrome labels
+  // ("camera2 0, facing back") never nest, so nothing changes there.
+  // window.__mindarCamParam: 'off' | '<index>' | '<label text>' overrides.
+  _pickCamera: function(stream, video) {
+    const md = navigator.mediaDevices;
+    const track = stream.getVideoTracks()[0];
+    const info = window.__camInfo = {label: track ? track.label : '', list: [], switched: false, why: ''};
+    const param = window.__mindarCamParam;
+    if (param === 'off' || !track || !md.enumerateDevices) { info.why = 'off'; return Promise.resolve(stream); }
+    const words = (l) => (l || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    return md.enumerateDevices().then((devs) => {
+      const vids = devs.filter((d) => d.kind === 'videoinput');
+      info.list = vids.map((d) => d.label || '?');
+      let target = null;
+      if (param !== undefined && param !== null && param !== '') {
+        if (/^\d+$/.test(param)) target = vids[parseInt(param, 10)] || null;
+        else target = vids.find((d) => d.label.toLowerCase().indexOf(String(param).toLowerCase()) !== -1) || null;
+        info.why = target ? 'param' : 'param-miss';
+      } else {
+        const cur = new Set(words(track.label));
+        let best = null;
+        for (const d of vids) {
+          const w = words(d.label);
+          if (w.length < 2 || w.length >= cur.size) continue;
+          if (!w.every((x) => cur.has(x))) continue;
+          if (!best || w.length < words(best.label).length) best = d;
+        }
+        target = best;
+        info.why = target ? 'subset' : 'kept';
+      }
+      const curId = track.getSettings ? track.getSettings().deviceId : null;
+      if (!target || target.deviceId === curId) return stream;
+      stream.getTracks().forEach((t) => t.stop());
+      const v2 = Object.assign({}, video, {deviceId: {exact: target.deviceId}});
+      delete v2.facingMode;
+      return md.getUserMedia({audio: false, video: v2}).then((s2) => {
+        const t2 = s2.getVideoTracks()[0];
+        info.label = t2 ? t2.label : target.label;
+        info.switched = true;
+        return s2;
+      }, (e) => {
+        console.warn('[camera] switch failed, reopening default', e);
+        info.why += ' FAILED';
+        return md.getUserMedia({audio: false, video});
+      });
+    }, () => { info.why = 'enum-failed'; return stream; });
   },
 
   _startAR: async function() {
@@ -115,9 +187,26 @@ AFRAME.registerSystem('mindar-image-system', {
       filterBeta: this.filterBeta,
       missTolerance: this.missTolerance,
       warmupTolerance: this.warmupTolerance,
+      warmupJitter: this.warmupJitter,
+      // Opt-in only. Debug capture is genuinely expensive (arraySync() on GPU
+      // tensors every frame measurably degraded tracking when it ran
+      // unconditionally), so it is gated behind `debug: true` or ?debug=1.
+      debugMode: !!this.debugMode || (typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('debug') === '1'),
       onUpdate: (data) => {
 	if (data.type === 'processDone') {
 	  if (this.mainStats) this.mainStats.update();
+	}
+	else if (data.type === 'trackingDebug') {
+	  window.__mindarDebug = window.__mindarDebug || [];
+	  // Forward the whole payload: a hand-picked field list silently drops
+	  // counters (poseRej/refitNull/trkThin) that debug overlays rely on.
+	  window.__mindarDebug.push(Object.assign({ts: Date.now()}, data));
+	  if (window.__mindarDebug.length > 400) window.__mindarDebug.shift();
+	}
+	else if (data.type === 'matchDebug') {
+	  window.__mindarMatchDebug = window.__mindarMatchDebug || [];
+	  window.__mindarMatchDebug.push({ts: Date.now(), targetIndex: data.targetIndex, keyframeIndex: data.keyframeIndex, cylW: data.cylW});
+	  if (window.__mindarMatchDebug.length > 20) window.__mindarMatchDebug.shift();
 	}
 	else if (data.type === 'updateMatrix') {
 	  const {targetIndex, worldMatrix} = data;
@@ -209,15 +298,36 @@ AFRAME.registerComponent('mindar-image', {
     filterBeta: {type: 'number', default: -1},
     missTolerance: {type: 'int', default: -1},
     warmupTolerance: {type: 'int', default: -1},
+    warmupJitter: {type: 'number', default: -1},
     showStats: {type: 'boolean', default: false},
     autoStart: {type: 'boolean', default: true},
     uiLoading: {type: 'string', default: 'yes'},
     uiScanning: {type: 'string', default: 'yes'},
     uiError: {type: 'string', default: 'yes'},
+    // Cylinder calibration in millimetres (see utils/cylindrical.js). -1 = keep
+    // the current value (window.__mindarCal or the built-in default). URL
+    // parameters ?circumference=&labelwidth=&phase= still win, for tuning.
+    circumference: {type: 'number', default: -1},
+    targetWidth: {type: 'number', default: -1},
+    phase: {type: 'number', default: -1},
+    // Requested camera width in pixels (height follows 16:9). 0 = browser
+    // default. -1 = 1280 unless window.__mindarCamWidth says otherwise.
+    cameraWidth: {type: 'int', default: -1},
+    // Collect per-frame tracking diagnostics (window.__mindarDebug). Costs
+    // frame time; ?debug=1 in the URL turns it on as well.
+    debug: {type: 'boolean', default: false},
   },
 
   init: function() {
     const arSystem = this.el.sceneEl.systems['mindar-image-system'];
+    const cal = {};
+    if (this.data.circumference > 0) cal.circumferenceMM = this.data.circumference;
+    if (this.data.targetWidth > 0) cal.targetWidthMM = this.data.targetWidth;
+    if (this.data.phase >= 0) cal.phaseU = this.data.phase;
+    setCylinderCalibration(cal);
+    applyPageOverrides();
+    if (this.data.cameraWidth >= 0) window.__mindarCamWidth = this.data.cameraWidth;
+    if (this.data.debug) arSystem.debugMode = true;
 
     arSystem.setup({
       imageTargetSrc: this.data.imageTargetSrc, 
@@ -226,6 +336,7 @@ AFRAME.registerComponent('mindar-image', {
       filterBeta: this.data.filterBeta === -1? null: this.data.filterBeta,
       missTolerance: this.data.missTolerance === -1? null: this.data.missTolerance,
       warmupTolerance: this.data.warmupTolerance === -1? null: this.data.warmupTolerance,
+      warmupJitter: this.data.warmupJitter === -1? null: this.data.warmupJitter,
       showStats: this.data.showStats,
       uiLoading: this.data.uiLoading,
       uiScanning: this.data.uiScanning,
@@ -280,9 +391,17 @@ AFRAME.registerComponent('mindar-image-target', {
 
   updateWorldMatrix(worldMatrix) {
     this.el.emit("targetUpdate");
-    if (!this.el.object3D.visible && worldMatrix !== null) {
+    // Found/lost from the TRACKER's own state, not from object3D.visible.
+    // Upstream inferred "found" from the anchor being hidden, but a page may
+    // deliberately keep the anchor visible through a short dropout (see the
+    // gyro-hold component). A re-acquisition during that hold then never
+    // emitted targetFound, so the held pose kept overriding the live one.
+    const found = worldMatrix !== null;
+    if (found && !this._found) {
+      this._found = true;
       this.el.emit("targetFound");
-    } else if (this.el.object3D.visible && worldMatrix === null) {
+    } else if (!found && this._found) {
+      this._found = false;
       this.el.emit("targetLost");
     }
 

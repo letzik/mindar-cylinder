@@ -2,6 +2,29 @@ import {Matrix, inverse} from 'ml-matrix';
 import { applyModelViewProjectionTransform, buildModelViewProjectionTransform, computeScreenCoordiate} from './utils.js';
 
 const TRACKING_THRESH = 5.0; // default
+// CYLINDRICAL FORK: the achievable reprojection error is not a constant -- it
+// rises with vertical tilt. Past ~35 deg only a narrow central band of the
+// label still matches, so the surviving points are few and clustered, and the
+// residual bowing the cylinder model cannot capture shows up as extra error.
+// Holding a flat 5.0 there means refineEstimate returns NULL on points that
+// were perfectly good, so the track dies with no bad pose ever produced --
+// which is why a pose-jump guard saw nothing (poseRej stayed 0) while SIM was
+// reaching 0.74 for a frame or two after each detection.
+// REVERTED -- raising this made tracking WORSE, and the reason is
+// worth keeping: the ICP loop below walks a robustness ladder
+// (inlierProb 1.0 -> 0.0) and accepts the FIRST rung whose error clears the
+// threshold. inlierProb 1.0 is the NON-ROBUST fit that includes every outlier.
+// Raising the threshold therefore does not "tolerate harder views" -- it lets
+// that worst solution pass and stops ICP before it ever tries the robust modes.
+// Tightening is safe; loosening silently disables the robustness ladder.
+// Left as a URL override for controlled experiments only.
+const trackingThreshFor = () => {
+  if (typeof window !== 'undefined') {
+    const m = window.location.search.match(/[?&]trackthr=([\d.]+)/);
+    if (m) return parseFloat(m[1]);
+  }
+  return TRACKING_THRESH;
+};
 const K2_FACTOR = 4.0; // Question: should it be relative to the size of the screen instead of hardcoded?
 const ICP_MAX_LOOP = 10;
 const ICP_BREAK_LOOP_ERROR_THRESH = 0.1;
@@ -13,24 +36,30 @@ let mat = [[],[],[]];
 let J_U_Xc = [[],[]]; // 2x3
 let J_Xc_S = [[],[],[]]; // 3x6
 
-const refineEstimate = ({initialModelViewTransform, projectionTransform, worldCoords, screenCoords}) => {
+const refineEstimate = ({initialModelViewTransform, projectionTransform, worldCoords, screenCoords, tiltDeg}) => {
+  const thresh = trackingThreshFor();
   // Question: shall we normlize the screen coords as well?
   // Question: do we need to normlize the scale as well, i.e. make coords from -1 to 1
   //
   // normalize world coords - reposition them to center of mass
-  //   assume z coordinate is always zero (in our case, the image target is planar with z = 0
+  // CYLINDRICAL FORK: upstream centred only x and y, "assume z coordinate is
+  // always zero". On a wrapped label z is NOT zero, so leaving it uncentred
+  // biases the whole refinement. Centre z too, and undo it symmetrically below.
   let dx = 0;
   let dy = 0;
+  let dz = 0;
   for (let i = 0; i < worldCoords.length; i++) {
     dx += worldCoords[i].x;
     dy += worldCoords[i].y;
+    dz += worldCoords[i].z;
   }
   dx /= worldCoords.length;
   dy /= worldCoords.length;
+  dz /= worldCoords.length;
 
   const normalizedWorldCoords = [];
   for (let i = 0; i < worldCoords.length; i++) {
-    normalizedWorldCoords.push({x: worldCoords[i].x - dx, y: worldCoords[i].y - dy, z: worldCoords[i].z});
+    normalizedWorldCoords.push({x: worldCoords[i].x - dx, y: worldCoords[i].y - dy, z: worldCoords[i].z - dz});
   }
 
   const diffModelViewTransform = [[],[],[]];
@@ -39,9 +68,9 @@ const refineEstimate = ({initialModelViewTransform, projectionTransform, worldCo
       diffModelViewTransform[j][i] = initialModelViewTransform[j][i];
     }
   }
-  diffModelViewTransform[0][3] = initialModelViewTransform[0][0] * dx + initialModelViewTransform[0][1] * dy + initialModelViewTransform[0][3];
-  diffModelViewTransform[1][3] = initialModelViewTransform[1][0] * dx + initialModelViewTransform[1][1] * dy + initialModelViewTransform[1][3];
-  diffModelViewTransform[2][3] = initialModelViewTransform[2][0] * dx + initialModelViewTransform[2][1] * dy + initialModelViewTransform[2][3];
+  diffModelViewTransform[0][3] = initialModelViewTransform[0][0] * dx + initialModelViewTransform[0][1] * dy + initialModelViewTransform[0][2] * dz + initialModelViewTransform[0][3];
+  diffModelViewTransform[1][3] = initialModelViewTransform[1][0] * dx + initialModelViewTransform[1][1] * dy + initialModelViewTransform[1][2] * dz + initialModelViewTransform[1][3];
+  diffModelViewTransform[2][3] = initialModelViewTransform[2][0] * dx + initialModelViewTransform[2][1] * dy + initialModelViewTransform[2][2] * dz + initialModelViewTransform[2][3];
 
   // use iterative closest point algorithm to refine the modelViewTransform
   const inlierProbs = [1.0, 0.8, 0.6, 0.4, 0.0];
@@ -54,7 +83,7 @@ const refineEstimate = ({initialModelViewTransform, projectionTransform, worldCo
 
     //console.log("err", ret.err);
 
-    if (ret.err < TRACKING_THRESH) {
+    if (ret.err < thresh) {
       finalModelViewTransform = updatedModelViewTransform;
       break;
     }
@@ -63,9 +92,9 @@ const refineEstimate = ({initialModelViewTransform, projectionTransform, worldCo
   if (finalModelViewTransform === null) return null;
 
   // de-normalize
-  finalModelViewTransform[0][3] = finalModelViewTransform[0][3] - finalModelViewTransform[0][0] * dx - finalModelViewTransform[0][1] * dy;
-  finalModelViewTransform[1][3] = finalModelViewTransform[1][3] - finalModelViewTransform[1][0] * dx - finalModelViewTransform[1][1] * dy;
-  finalModelViewTransform[2][3] = finalModelViewTransform[2][3] - finalModelViewTransform[2][0] * dx - finalModelViewTransform[2][1] * dy;
+  finalModelViewTransform[0][3] = finalModelViewTransform[0][3] - finalModelViewTransform[0][0] * dx - finalModelViewTransform[0][1] * dy - finalModelViewTransform[0][2] * dz;
+  finalModelViewTransform[1][3] = finalModelViewTransform[1][3] - finalModelViewTransform[1][0] * dx - finalModelViewTransform[1][1] * dy - finalModelViewTransform[1][2] * dz;
+  finalModelViewTransform[2][3] = finalModelViewTransform[2][3] - finalModelViewTransform[2][0] * dx - finalModelViewTransform[2][1] * dy - finalModelViewTransform[2][2] * dz;
 
   return finalModelViewTransform;
 }
@@ -258,28 +287,27 @@ const _getJ_U_S = ({modelViewProjectionTransform, modelViewTransform, projection
   J_U_Xc[1][1] = (projectionTransform[1][1] * u.z) / z2;
   J_U_Xc[1][2] = (projectionTransform[1][2] * u.z - projectionTransform[2][2] * u.y) / z2;
 
-  /*
-    J_Xc_S should be like this, but z is zero, so we can simplify
-    [T[0][2] * y - T[0][1] * z, T[0][0] * z - T[0][2] * x, T[0][1] * x - T[0][0] * y, T[0][0], T[0][1], T[0][2]],
-    [T[1][2] * y - T[1][1] * z, T[1][0] * z - T[1][2] * x, T[1][1] * x - T[1][0] * y, T[1][0], T[1][1], T[1][2]],
-    [T[2][2] * y - T[2][1] * z, T[2][0] * z - T[2][2] * x, T[2][1] * x - T[2][0] * y, T[2][0], T[2][1], T[2][2]],
-  */
-  J_Xc_S[0][0] = T[0][2] * y;
-  J_Xc_S[0][1] = -T[0][2] * x;
+  // CYLINDRICAL FORK: use the FULL Jacobian that upstream had commented out just
+  // above. Upstream dropped every z term because "z is zero" -- true for a flat
+  // target, wrong for a wrapped label. With the simplified form the refinement
+  // is differentiating the wrong function and cannot converge on a curved
+  // surface. Restoring it is a no-op at z=0, so flat targets are unaffected.
+  J_Xc_S[0][0] = T[0][2] * y - T[0][1] * z;
+  J_Xc_S[0][1] = T[0][0] * z - T[0][2] * x;
   J_Xc_S[0][2] = T[0][1] * x - T[0][0] * y;
   J_Xc_S[0][3] = T[0][0];
-  J_Xc_S[0][4] = T[0][1]; 
+  J_Xc_S[0][4] = T[0][1];
   J_Xc_S[0][5] = T[0][2];
 
-  J_Xc_S[1][0] = T[1][2] * y;
-  J_Xc_S[1][1] = -T[1][2] * x;
+  J_Xc_S[1][0] = T[1][2] * y - T[1][1] * z;
+  J_Xc_S[1][1] = T[1][0] * z - T[1][2] * x;
   J_Xc_S[1][2] = T[1][1] * x - T[1][0] * y;
   J_Xc_S[1][3] = T[1][0];
   J_Xc_S[1][4] = T[1][1];
   J_Xc_S[1][5] = T[1][2];
 
-  J_Xc_S[2][0] = T[2][2] * y;
-  J_Xc_S[2][1] = -T[2][2] * x;
+  J_Xc_S[2][0] = T[2][2] * y - T[2][1] * z;
+  J_Xc_S[2][1] = T[2][0] * z - T[2][2] * x;
   J_Xc_S[2][2] = T[2][1] * x - T[2][0] * y;
   J_Xc_S[2][3] = T[2][0];
   J_Xc_S[2][4] = T[2][1];
