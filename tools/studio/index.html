@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>mindar-cylinder studio</title>
+  <link rel="stylesheet" href="studio.css">
+  <script src="https://cdn.jsdelivr.net/npm/aframe@1.7.0/dist/aframe-master.min.js"></script>
+  <script src="runtime/lib/mindar-image-aframe.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.5.3/dist/aframe-extras.min.js"></script>
+  <script src="runtime/lib/mindar-cylinder-components.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="runtime/content.js"></script>
+  <script src="runtime/store.js"></script>
+</head>
+<body>
+<header>
+  <strong>mindar-cylinder studio</strong>
+  <span id="project-name-wrap"><input id="p-name" aria-label="Project name"></span>
+  <span class="grow"></span>
+  <button id="btn-demo" class="ghost">Load demo</button>
+  <label class="ghost button">Open .zip<input id="f-open" type="file" accept=".zip" hidden></label>
+  <a class="ghost button" href="https://github.com/letzik/mindar-cylinder/blob/main/docs/studio.md" target="_blank" rel="noopener">Help</a>
+</header>
+
+<main>
+  <aside id="panel">
+    <section>
+      <h2><span>1</span> Bottle and label</h2>
+      <label class="file">Label image (PNG/JPG, the flat print artwork)<input id="f-label" type="file" accept="image/*"></label>
+      <div class="grid2">
+        <label>Label width, mm<input id="label-w" type="number" step="0.1" min="1"></label>
+        <label>Label height, mm<input id="label-h" type="number" step="0.1" min="1"></label>
+        <label>Label bottom above base, mm<input id="label-b" type="number" step="0.1" min="0"></label>
+        <label>Bottle circumference, mm<input id="bottle-c" type="number" step="0.1" min="1"></label>
+        <label>…or diameter, mm<input id="bottle-d" type="number" step="0.1" min="1"></label>
+        <label>Bottle height, mm<input id="bottle-h" type="number" step="1" min="1"></label>
+      </div>
+      <label>Bottle shape
+        <select id="bottle-preset">
+          <option value="">Straight (can, jar)</option>
+          <option value="longneck">Longneck bottle</option>
+          <option value="stubby">Stubby bottle</option>
+          <option value="custom">Custom profile…</option>
+        </select>
+      </label>
+      <label id="profile-wrap" hidden>Profile: “height radius” pairs in mm, base up
+        <textarea id="bottle-profile" rows="3" placeholder="0 30.5, 115 30.5, 150 17, 205 12, 224 12"></textarea>
+      </label>
+      <p class="note" id="label-note"></p>
+    </section>
+
+    <section>
+      <h2><span>2</span> Target area</h2>
+      <p class="hint">Drag the box over the most detailed part of the label (move it, or drag a corner). The red line is the <em>front</em>: the direction the content faces.</p>
+      <div id="crop-wrap"><canvas id="crop-canvas"></canvas></div>
+      <div class="row">
+        <button id="crop-all" class="ghost small">Whole label</button>
+        <button id="crop-mid" class="ghost small">Centre 60 %</button>
+        <label class="inline">Front<input id="phase" type="range" min="0" max="1" step="0.005"></label>
+      </div>
+      <p class="note" id="target-note"></p>
+      <button id="btn-compile">Compile target</button>
+      <div id="compile-bar" hidden><div></div></div>
+      <p class="note" id="compile-note"></p>
+    </section>
+
+    <section>
+      <h2><span>3</span> Content</h2>
+      <div class="seg" role="radiogroup">
+        <label><input type="radio" name="ctype" value="demo"> Demo scene</label>
+        <label><input type="radio" name="ctype" value="model"> My model (.glb)</label>
+      </div>
+      <div id="model-fields">
+        <label class="file">GLB model<input id="f-model" type="file" accept=".glb,.gltf,model/gltf-binary"></label>
+        <div class="slider"><label>Around the bottle, ° (+ = right of the front line)</label><input id="c-angle" type="range" min="-180" max="180" step="1"><input id="c-angle-n" type="number" step="1"></div>
+        <div class="slider"><label>Distance from axis, mm</label><input id="c-dist" type="range" min="0" max="300" step="0.5"><input id="c-dist-n" type="number" step="0.5"></div>
+        <div class="slider"><label>Height above base, mm</label><input id="c-height" type="range" min="-50" max="300" step="0.5"><input id="c-height-n" type="number" step="0.5"></div>
+        <div class="slider"><label>Turn model, °</label><input id="c-rot" type="range" min="-180" max="180" step="1"><input id="c-rot-n" type="number" step="1"></div>
+        <div class="grid2">
+          <label>Fit to height, mm (0 = use scale)<input id="c-fit" type="number" step="1" min="0"></label>
+          <label>Scale<input id="c-scale" type="number" step="0.01" min="0"></label>
+          <label>Animation clip<select id="c-clip"><option value="*">All clips</option><option value="">None</option></select></label>
+          <label>Loop<select id="c-loop"><option value="repeat">Repeat</option><option value="once">Once (hold last frame)</option></select></label>
+        </div>
+      </div>
+      <label class="file">Narration / sound (optional; drives the animation clock)<input id="f-audio" type="file" accept="audio/*"></label>
+      <div class="grid2">
+        <label>Animation starts after, s<input id="a-offset" type="number" step="0.1" min="0"></label>
+        <label>Remove sound<button id="a-clear" class="ghost small" type="button">Clear</button></label>
+      </div>
+      <div class="checks">
+        <label><input id="o-occ" type="checkbox"> Bottle hides content behind it (occluder)</label>
+        <label><input id="o-occ-show" type="checkbox"> Show occluder in preview</label>
+        <label><input id="o-gyro" type="checkbox"> Hold content briefly when tracking drops (gyro)</label>
+      </div>
+      <label>Open this link when the model is tapped (optional)<input id="o-tap" type="url" placeholder="https://"></label>
+      <details>
+        <summary>Page texts</summary>
+        <label>Title<input id="u-title"></label>
+        <label>Start button<input id="u-start"></label>
+        <label>Scanning hint<input id="u-scan"></label>
+      </details>
+    </section>
+
+    <section>
+      <h2><span>4</span> Test and export</h2>
+      <div class="row wrap">
+        <button id="btn-sim">Test with simulated camera</button>
+        <button id="btn-live" class="ghost">Test with this device's camera</button>
+      </div>
+      <div class="row wrap">
+        <button id="btn-export">Export site (.zip)</button>
+        <button id="btn-snippet" class="ghost">Copy A-Frame snippet</button>
+      </div>
+      <p class="note" id="export-note">The exported folder is a static site: upload it to any HTTPS host (GitHub Pages, Netlify, your server). Camera access needs HTTPS.</p>
+    </section>
+  </aside>
+
+  <section id="view">
+    <div id="preview"></div>
+    <div id="view-tools">
+      <button data-view="front" class="ghost small">Front</button>
+      <button data-view="side" class="ghost small">Side</button>
+      <button data-view="top" class="ghost small">Top</button>
+      <button data-view="back" class="ghost small">Back</button>
+      <label class="inline small"><input id="v-play" type="checkbox" checked> Play</label>
+    </div>
+    <div id="toast" hidden></div>
+  </section>
+</main>
+<script src="studio.js"></script>
+</body>
+</html>

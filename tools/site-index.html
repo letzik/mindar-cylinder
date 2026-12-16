@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>mindar-cylinder: web AR for bottle labels</title>
+<meta name="description" content="Web AR for labels wrapped around bottles and cans. A MindAR fork with cylindrical image tracking, A-Frame components and a browser studio.">
+<style>
+  :root { --bg: #11161b; --panel: #1b232b; --line: #2c3742; --ink: #e8edf2; --muted: #93a1ae; --accent: #f0674b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 980px; margin: 0 auto; padding: 48px 16px 64px; }
+  h1 { font-size: clamp(30px, 5vw, 46px); line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+  h1 span { color: var(--accent); }
+  .lede { color: var(--muted); font-size: 18px; max-width: 640px; margin: 0 0 28px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 36px; }
+  .btn { display: inline-block; padding: 10px 16px; border-radius: 10px; border: 1px solid var(--line); color: var(--ink); text-decoration: none; font-weight: 600; }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary:hover { filter: brightness(1.08); }
+  figure { margin: 0 0 40px; }
+  figure img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--line); display: block; }
+  figcaption { color: var(--muted); font-size: 14px; margin-top: 8px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 40px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px; }
+  .card h2 { font-size: 17px; margin: 0 0 6px; }
+  .card p { margin: 0; color: var(--muted); font-size: 15px; }
+  h2.section { font-size: 22px; margin: 0 0 12px; }
+  ol { padding-left: 22px; margin: 0 0 12px; }
+  ol li { margin-bottom: 8px; }
+  a { color: var(--ink); }
+  code { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1px 5px; font-size: 14px; overflow-wrap: anywhere; }
+  .note { color: var(--muted); }
+  footer { color: var(--muted); font-size: 14px; border-top: 1px solid var(--line); padding-top: 18px; margin-top: 40px; }
+  .two { display: grid; grid-template-columns: 1.2fr 1fr; gap: 24px; align-items: start; margin-bottom: 40px; }
+  @media (max-width: 720px) { .two { grid-template-columns: 1fr; } main { padding-top: 32px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Web AR for <span>bottle labels</span></h1>
+  <p class="lede">Point a phone at a label wrapped round a bottle or a can, and your 3D content stands next to it,
+    walks behind it and stays put while you move. No app, just a web page. Open source, MIT.</p>
+  <div class="actions">
+    <a class="btn primary" href="studio/">Open the studio</a>
+    <a class="btn" href="demo/">Demo (camera)</a>
+    <a class="btn" href="demo/?sim=1">Demo (simulated camera)</a>
+    <a class="btn" href="https://github.com/letzik/mindar-cylinder">GitHub</a>
+  </div>
+
+  <figure>
+    <img src="img/studio.jpg" alt="The studio with the label crop, tracking points and a 3D preview of the bottle" width="1400" height="813">
+    <figcaption>The studio: pick the area to track, check the tracking points, place your model round a virtual bottle, test, export.</figcaption>
+  </figure>
+
+  <div class="grid">
+    <div class="card"><h2>Tracks a curved label</h2><p>A fork of MindAR whose tracker models the label as a cylinder: recognition from wide angles, correct depth and tilt, tracking while you walk round the bottle.</p></div>
+    <div class="card"><h2>Content in millimetres</h2><p>Place models round the bottle by angle, distance and height. The bottle hides whatever passes behind it.</p></div>
+    <div class="card"><h2>Made for packaging</h2><p>Narration that drives the animation, a short gyroscope hold when the label leaves the view, tap to open a link.</p></div>
+    <div class="card"><h2>Static export</h2><p>The studio exports a folder of plain files for any HTTPS host. Everything runs in the browser.</p></div>
+  </div>
+
+  <div class="two">
+    <div>
+      <h2 class="section">Try it in two minutes</h2>
+      <ol>
+        <li>Print the <a href="download/demo-label-a4.pdf">demo label</a> at 100 % and cut it out (200 × 90 mm).</li>
+        <li>Wrap it round a can about 66 mm across, FRONT facing you.</li>
+        <li>Open <a href="demo/">the demo</a> on your phone, press Start and point at the label.</li>
+      </ol>
+      <p class="note">No printer? The <a href="demo/?sim=1">simulated camera</a> renders a virtual can instead.</p>
+    </div>
+    <figure style="margin:0">
+      <img src="img/simulated-camera.jpg" alt="Demo content tracked on a virtual can" width="800" height="520">
+    </figure>
+  </div>
+
+  <h2 class="section">Use it in your own page</h2>
+  <p>Download <a href="download/mindar-image-aframe.prod.js"><code>mindar-image-aframe.prod.js</code></a> (it replaces MindAR's file of the same name)
+    and <a href="download/mindar-cylinder-components.js"><code>mindar-cylinder-components.js</code></a>,
+    or copy a ready snippet from the studio. The <a href="https://github.com/letzik/mindar-cylinder#readme">README</a> and the
+    <a href="https://github.com/letzik/mindar-cylinder/tree/main/docs">docs</a> cover calibration, components and limits.</p>
+
+  <footer>
+    MIT licence. Built on <a href="https://github.com/hiukim/mind-ar-js">MindAR</a> by HiuKim Yuen.
+    Cylindrical tracking, components and studio by Oleksii Boichenko.
+  </footer>
+</main>
+</body>
+</html>

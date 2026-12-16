@@ -1,0 +1,13 @@
+:root { --ink: #f7f0e4; --accent: #e85d3f; --shade: rgba(10, 14, 20, .72); }
+html, body { margin: 0; height: 100%; background: #000; color: var(--ink); font: 16px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }
+#ar, #ar a-scene { position: fixed; inset: 0; }
+#overlay { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; pointer-events: none; padding: 16px; text-align: center; }
+#overlay > * { pointer-events: auto; }
+#overlay [hidden] { display: none !important; }
+h1 { margin: 0; font-size: 1.4rem; text-shadow: 0 1px 6px #000; }
+button { font: inherit; font-weight: 600; border: 0; border-radius: 999px; padding: 14px 28px; background: var(--accent); color: #fff; cursor: pointer; box-shadow: 0 4px 18px rgba(0, 0, 0, .35); }
+#scan { position: fixed; bottom: 24px; left: 16px; right: 16px; margin: 0; padding: 10px 14px; border-radius: 12px; background: var(--shade); }
+#status { padding: 10px 14px; border-radius: 12px; background: var(--shade); max-width: 420px; }
+.corner { position: fixed; right: 16px; bottom: 24px; }
+#simbar { position: fixed; top: 10px; right: 10px; padding: 6px 10px; border-radius: 10px; background: var(--shade); font-size: 13px; }
+#simbar button { padding: 6px 12px; margin-left: 8px; font-size: 13px; }

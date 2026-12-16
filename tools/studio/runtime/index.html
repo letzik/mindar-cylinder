@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>AR experience</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/aframe@1.7.0/dist/aframe-master.min.js"></script>
+  <script src="lib/mindar-image-aframe.prod.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/aframe-extras@7.5.3/dist/aframe-extras.min.js"></script>
+  <script src="lib/mindar-cylinder-components.js"></script>
+</head>
+<body>
+  <div id="ar"></div>
+  <div id="overlay">
+    <h1 id="title"></h1>
+    <button id="start" hidden>Start AR</button>
+    <p id="scan" hidden></p>
+    <p id="status" hidden></p>
+    <button id="replay" class="corner" hidden>Replay</button>
+    <button id="sound" class="corner" hidden>Tap for sound</button>
+    <div id="simbar" hidden>Simulated camera <button id="simpause">Pause camera</button></div>
+  </div>
+  <script src="content.js"></script>
+  <script src="store.js"></script>
+  <script src="sim-camera.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
