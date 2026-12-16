@@ -1,0 +1,13 @@
+{
+  "version": 1,
+  "name": "mindar-cylinder demo",
+  "bottle": {"circumferenceMM": 207.3, "heightMM": 115, "profile": ""},
+  "label": {"image": "demo-label-target.png", "widthMM": 200, "heightMM": 90, "bottomMM": 12, "imageWidth": 1200, "imageHeight": 540},
+  "target": {"file": "demo-target.mind", "crop": {"x": 240, "y": 0, "w": 720, "h": 540}, "phase": 0.5, "maxWidth": 1200},
+  "content": {"type": "demo", "model": "", "angleDeg": 0, "distanceMM": 0, "heightMM": 0, "rotationDeg": 0, "fitHeightMM": 0, "scale": 1, "clip": "*", "loop": "repeat"},
+  "audio": {"file": "", "offset": 0},
+  "occluder": {"enabled": true, "debug": false},
+  "gyroHold": {"enabled": true},
+  "tapUrl": "",
+  "ui": {"title": "mindar-cylinder demo", "start": "Start AR", "scan": "Point your camera at the label on the can"}
+}
